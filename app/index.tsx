@@ -20,6 +20,15 @@ export default function Index() {
   console.log('🏠 INDEX DEBUG: Index component rendered');
   console.log('🏠 INDEX DEBUG: Loading state:', loading);
   console.log('🏠 INDEX DEBUG: User state:', user?.uid || 'null');
+  console.log('🏠 INDEX DEBUG: Auth context values:', { hasUser: !!user, isLoading: loading });
+
+  useEffect(() => {
+    console.log('🏠 INDEX DEBUG: User effect triggered, user:', user?.uid || 'null');
+  }, [user]);
+
+  useEffect(() => {
+    console.log('🏠 INDEX DEBUG: Loading effect triggered, loading:', loading);
+  }, [loading]);
 
   useEffect(() => {
     if (loading) {

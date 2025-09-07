@@ -87,7 +87,15 @@ const steps = [
 export default function SignUpScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const { signUp } = useAuth();
+  const { signUp, user } = useAuth();
+
+  // Navigate when user becomes authenticated
+  React.useEffect(() => {
+    if (user) {
+      console.log('🔐 SIGNUP DEBUG: User authenticated, navigating to tabs');
+      router.replace('/(tabs)');
+    }
+  }, [user]);
 
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>({
@@ -236,7 +244,7 @@ export default function SignUpScreen() {
       });
       
       Alert.alert('Welcome!', 'Your account has been created successfully! Time to find your perfect potty! 🎉');
-      // Navigation will be handled automatically by the auth state change in index.tsx
+      // Navigation will be handled by useEffect when user state changes
     } catch (error) {
       Alert.alert('Error', error instanceof Error ? error.message : 'Something went wrong creating your account. Please try again!');
     } finally {
@@ -541,4 +549,3 @@ const styles = StyleSheet.create({
     color: '#ff6b6b',
   },
 });
-

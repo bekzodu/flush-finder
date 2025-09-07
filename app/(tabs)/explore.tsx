@@ -1,6 +1,6 @@
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
-import { Colors } from '@/constants/Colors';
+import { Colors, Typography, Shadows } from '@/constants/Colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { router } from 'expo-router';
@@ -19,7 +19,7 @@ import {
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const { user, userData, signOutUser, loading } = useAuth();
+  const { user, userData, signOutUser, loading, addFunds } = useAuth();
 
   const handleSignOut = () => {
     Alert.alert(
@@ -47,8 +47,40 @@ export default function ProfileScreen() {
     router.push('/edit-profile');
   };
 
+  const [addingFunds, setAddingFunds] = React.useState(false);
+
   const handleAddFunds = () => {
-    Alert.alert('Add Funds', 'Payment integration coming soon...');
+    Alert.alert(
+      '💰 Add Funds',
+      'Choose an amount to add to your RestStop balance:',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: '$5.00', onPress: () => addFundsAmount(5.00) },
+        { text: '$10.00', onPress: () => addFundsAmount(10.00) },
+        { text: '$25.00', onPress: () => addFundsAmount(25.00) },
+      ]
+    );
+  };
+
+  const addFundsAmount = async (amount: number) => {
+    if (!user) {
+      Alert.alert('Not signed in', 'Please sign in again.');
+      return;
+    }
+
+    try {
+      setAddingFunds(true);
+      await addFunds(amount);
+      Alert.alert(
+        '🎉 Funds Added!',
+        `$${amount.toFixed(2)} has been added to your account! New balance: $${((userData?.balance || 0) + amount).toFixed(2)}`,
+        [{ text: 'Awesome!' }]
+      );
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add funds. Please try again.');
+    } finally {
+      setAddingFunds(false);
+    }
   };
 
   // Removed My Profile and List Bathroom actions per requirements
@@ -128,68 +160,98 @@ ${userData?.firstName}`;
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={[styles.header, { backgroundColor: colors.primary }]}>
-          <View style={styles.headerContent}>
-            <View style={styles.profileEmojiContainer}>
-              <ThemedText style={styles.profileEmoji}>👤</ThemedText>
+        {/* Modern Header */}
+        <View style={[styles.modernHeader, { backgroundColor: colors.primary }, Shadows.large]}>
+          <View style={styles.modernHeaderContent}>
+            <View style={[styles.modernProfileAvatar, Shadows.medium]}>
+              <ThemedText style={styles.modernProfileEmoji}>👤</ThemedText>
             </View>
-            <View style={styles.userInfo}>
-              <ThemedText style={styles.welcomeText} lightColor="#fff" darkColor="#fff">
-                WELCOME, {userData.firstName.toUpperCase()}!
+            <View style={styles.modernUserInfo}>
+              <ThemedText style={[styles.modernWelcomeText, { fontSize: Typography.sizes['2xl'], fontWeight: Typography.weights.bold }]} lightColor="#fff" darkColor="#fff">
+                Welcome, {userData.firstName}!
               </ThemedText>
-              <ThemedText style={styles.emailText} lightColor="#fff" darkColor="#fff">
+              <ThemedText style={[styles.modernEmailText, { fontSize: Typography.sizes.sm }]} lightColor="rgba(255,255,255,0.9)" darkColor="rgba(255,255,255,0.9)">
                 {userData.email}
               </ThemedText>
             </View>
           </View>
         </View>
 
-        {/* Account Stats */}
-        <View style={styles.statsContainer}>
-          <View style={[styles.statCard, { backgroundColor: colors.warning }]}>
-            <ThemedText style={styles.statLabel} lightColor="#000" darkColor="#000">
-              MEMBERSHIP
+        {/* Modern Stats Cards */}
+        <View style={styles.modernStatsContainer}>
+          <View style={[styles.modernStatCard, { backgroundColor: colors.cardBackground }, Shadows.medium]}>
+            <View style={styles.statIconContainer}>
+              <ThemedText style={styles.statIcon}>💎</ThemedText>
+            </View>
+            <ThemedText style={[styles.modernStatLabel, { fontSize: Typography.sizes.xs, color: colors.textSecondary }]}>
+              Membership
             </ThemedText>
-            <ThemedText style={styles.statValue} lightColor="#000" darkColor="#000">
-              FREE
-            </ThemedText>
-          </View>
-          
-          <View style={[styles.statCard, { backgroundColor: colors.danger }]}>
-            <ThemedText style={styles.statLabel} lightColor="#fff" darkColor="#fff">
-              BALANCE
-            </ThemedText>
-            <ThemedText style={styles.statValue} lightColor="#fff" darkColor="#fff">
-              $0.00
+            <ThemedText style={[styles.modernStatValue, { fontSize: Typography.sizes.base, fontWeight: Typography.weights.semibold, color: colors.text }]}>
+              Free
             </ThemedText>
           </View>
           
-          <View style={[styles.statCard, { backgroundColor: colors.warning }]}>
-            <ThemedText style={styles.statLabel} lightColor="#000" darkColor="#000">
-              USES
+          <View style={[styles.modernStatCard, { backgroundColor: colors.cardBackground }, Shadows.medium]}>
+            <View style={[styles.statIconContainer, { backgroundColor: colors.primary }]}>
+              <ThemedText style={styles.statIcon} lightColor="#fff" darkColor="#fff">💰</ThemedText>
+            </View>
+            <ThemedText style={[styles.modernStatLabel, { fontSize: Typography.sizes.xs, color: colors.textSecondary }]}>
+              Balance
             </ThemedText>
-            <ThemedText style={styles.statValue} lightColor="#000" darkColor="#000">
+            <ThemedText style={[styles.modernStatValue, { fontSize: Typography.sizes.base, fontWeight: Typography.weights.bold, color: colors.primary }]}>
+              ${(userData?.balance || 0).toFixed(2)}
+            </ThemedText>
+          </View>
+          
+          <View style={[styles.modernStatCard, { backgroundColor: colors.cardBackground }, Shadows.medium]}>
+            <View style={styles.statIconContainer}>
+              <ThemedText style={styles.statIcon}>🚽</ThemedText>
+            </View>
+            <ThemedText style={[styles.modernStatLabel, { fontSize: Typography.sizes.xs, color: colors.textSecondary }]}>
+              Visits
+            </ThemedText>
+            <ThemedText style={[styles.modernStatValue, { fontSize: Typography.sizes.base, fontWeight: Typography.weights.semibold, color: colors.text }]}>
               0
             </ThemedText>
           </View>
         </View>
 
-        {/* Add Funds Button */}
+        {/* Modern Add Funds Button */}
         <TouchableOpacity 
-          style={[styles.addFundsButton, { backgroundColor: colors.danger }]}
+          style={[
+            styles.modernAddFundsButton, 
+            { 
+              backgroundColor: (userData?.balance || 0) < 5 ? colors.error : colors.primary,
+              opacity: addingFunds ? 0.7 : 1
+            },
+            Shadows.medium
+          ]}
           onPress={handleAddFunds}
+          disabled={addingFunds}
+          activeOpacity={0.9}
         >
-          <ThemedText style={styles.addFundsText} lightColor="#fff" darkColor="#fff">
-            💰 LOW BALANCE - ADD FUNDS NOW!
-          </ThemedText>
+          <View style={styles.addFundsContent}>
+            <View style={[styles.addFundsIcon, { backgroundColor: colors.background }]}>
+              <ThemedText style={[styles.addFundsEmoji, { fontSize: Typography.sizes['2xl'] }]}>💰</ThemedText>
+            </View>
+            <ThemedText style={[styles.modernAddFundsText, { fontSize: Typography.sizes.base, fontWeight: Typography.weights.semibold }]} lightColor="#fff" darkColor="#fff">
+              {addingFunds ? 'Adding Funds...' : 
+               (userData?.balance || 0) < 5 ? 'Low Balance - Add Funds' : 
+               'Add More Funds'}
+            </ThemedText>
+          </View>
         </TouchableOpacity>
 
-        {/* Profile Info */}
-        <View style={[styles.profileSection, { backgroundColor: colors.cardBackground, borderColor: colors.borderColor }]}>
-          <ThemedText style={styles.sectionTitle}>
-            📋 Profile Information
-          </ThemedText>
+        {/* Modern Profile Section */}
+        <View style={[styles.modernProfileSection, { backgroundColor: colors.cardBackground }, Shadows.medium]}>
+          <View style={styles.modernSectionHeader}>
+            <View style={styles.sectionIconContainer}>
+              <ThemedText style={styles.sectionIcon}>📋</ThemedText>
+            </View>
+            <ThemedText style={[styles.modernSectionTitle, { fontSize: Typography.sizes.xl, fontWeight: Typography.weights.semibold, color: colors.text }]}>
+              Profile Information
+            </ThemedText>
+          </View>
           
           <View style={styles.profileDetails}>
             <View style={styles.profileRow}>
@@ -226,35 +288,47 @@ ${userData?.firstName}`;
           </View>
 
           <TouchableOpacity 
-            style={[styles.editButton, { backgroundColor: colors.primary }]}
+            style={[styles.modernEditButton, { backgroundColor: colors.accent }, Shadows.small]}
             onPress={handleEditProfile}
+            activeOpacity={0.9}
           >
-            <ThemedText style={styles.editButtonText} lightColor="#fff" darkColor="#fff">
-              ✏️ EDIT PROFILE
-            </ThemedText>
+            <View style={styles.editButtonContent}>
+              <ThemedText style={styles.editButtonIcon}>✏️</ThemedText>
+              <ThemedText style={[styles.modernEditButtonText, { fontSize: Typography.sizes.base, fontWeight: Typography.weights.medium }]} lightColor="#fff" darkColor="#fff">
+                Edit Profile
+              </ThemedText>
+            </View>
           </TouchableOpacity>
         </View>
 
         {/* Action Buttons removed per requirements */}
 
-        {/* Sign Out Button */}
+        {/* Modern Sign Out Button */}
         <TouchableOpacity 
-          style={[styles.signOutButton, { backgroundColor: colors.cardBackground, borderColor: colors.danger }]}
+          style={[styles.modernSignOutButton, { backgroundColor: colors.cardBackground }, Shadows.small]}
           onPress={handleSignOut}
+          activeOpacity={0.9}
         >
-          <ThemedText style={[styles.signOutText, { color: colors.danger }]}>
-            🚪 SIGN OUT
-          </ThemedText>
+          <View style={styles.signOutContent}>
+            <ThemedText style={styles.signOutIcon}>🚪</ThemedText>
+            <ThemedText style={[styles.modernSignOutText, { color: colors.error, fontSize: Typography.sizes.base, fontWeight: Typography.weights.medium }]}>
+              Sign Out
+            </ThemedText>
+          </View>
         </TouchableOpacity>
 
-        {/* Contact Support Button */}
+        {/* Modern Contact Support Button */}
         <TouchableOpacity 
-          style={[styles.contactSupportButton, { backgroundColor: colors.cardBackground, borderColor: colors.borderColor }]}
+          style={[styles.modernContactSupportButton, { backgroundColor: colors.cardBackground }, Shadows.small]}
           onPress={handleContactSupport}
+          activeOpacity={0.9}
         >
-          <ThemedText style={styles.contactSupportText}>
-            💬 CONTACT SUPPORT
-          </ThemedText>
+          <View style={styles.contactSupportContent}>
+            <ThemedText style={styles.contactSupportIcon}>💬</ThemedText>
+            <ThemedText style={[styles.modernContactSupportText, { color: colors.textSecondary, fontSize: Typography.sizes.base, fontWeight: Typography.weights.medium }]}>
+              Contact Support
+            </ThemedText>
+          </View>
         </TouchableOpacity>
 
         {/* Footer */}
@@ -280,93 +354,92 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: {
-    paddingTop: Platform.OS === 'ios' ? 90 : 70,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    borderBottomWidth: 5,
-    borderBottomColor: 'black',
+  modernHeader: {
+    paddingTop: Platform.OS === 'ios' ? 70 : 50,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    borderBottomWidth: 0,
+    borderRadius: 0,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
   },
-  headerContent: {
+  modernHeaderContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 20,
   },
-  profileEmojiContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 3,
-    borderColor: 'white',
-    marginRight: 15,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+  modernProfileAvatar: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 0,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  profileEmoji: {
-    fontSize: 24,
+  modernProfileEmoji: {
+    fontSize: Typography.sizes['3xl'],
     textAlign: 'center',
-    lineHeight: 28,
+    lineHeight: Typography.sizes['4xl'],
+    opacity: 0.9,
   },
-  userInfo: {
+  modernUserInfo: {
     flex: 1,
   },
-  welcomeText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    letterSpacing: 1,
+  modernWelcomeText: {
+    letterSpacing: -0.5,
+    marginBottom: 4,
   },
-  emailText: {
-    fontSize: 14,
-    marginTop: 4,
+  modernEmailText: {
+    opacity: 0.9,
+    fontWeight: Typography.weights.medium,
   },
-  statsContainer: {
+  modernStatsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 15,
-    marginTop: 20,
-    gap: 10,
+    paddingHorizontal: 20,
+    marginTop: -16, // Overlap with header
+    gap: 12,
+    zIndex: 1,
   },
-  statCard: {
+  modernStatCard: {
     flex: 1,
-    padding: 15,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#000',
-    alignItems: 'center',
-  },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-  },
-  statValue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginTop: 4,
-  },
-  addFundsButton: {
-    margin: 15,
-    paddingVertical: 15,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#000',
-    alignItems: 'center',
-  },
-  addFundsText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-  },
-  profileSection: {
-    margin: 15,
     padding: 20,
-    borderRadius: 12,
-    borderWidth: 2,
+    borderRadius: 20,
+    borderWidth: 0,
+    alignItems: 'center',
+    minHeight: 120,
+    justifyContent: 'center',
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  modernStatLabel: {
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 4,
+    opacity: 0.8,
+  },
+  modernStatValue: {
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  modernAddFundsButton: {
+    marginHorizontal: 20,
+    marginTop: 24,
+    borderRadius: 20,
+    borderWidth: 0,
+    overflow: 'hidden',
+  },
+  modernAddFundsText: {
+    letterSpacing: -0.2,
+    textAlign: 'center',
+  },
+  modernProfileSection: {
+    marginHorizontal: 20,
+    marginTop: 24,
+    padding: 24,
+    borderRadius: 24,
+    borderWidth: 0,
+  },
+  modernSectionTitle: {
+    letterSpacing: -0.3,
+    marginLeft: 12,
   },
   profileDetails: {
     gap: 12,
@@ -387,16 +460,89 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
   },
-  editButton: {
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#000',
-    alignItems: 'center',
+  modernEditButton: {
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 16,
+    borderWidth: 0,
+    marginTop: 8,
   },
-  editButtonText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+  modernEditButtonText: {
+    letterSpacing: -0.2,
+  },
+  // New component styles for modern design
+  statIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  statIcon: {
+    fontSize: Typography.sizes['2xl'],
+  },
+  addFundsContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    gap: 16,
+  },
+  addFundsIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addFundsEmoji: {
+    lineHeight: Typography.sizes['3xl'],
+  },
+  modernSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  sectionIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionIcon: {
+    fontSize: Typography.sizes.lg,
+  },
+  editButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  editButtonIcon: {
+    fontSize: Typography.sizes.base,
+  },
+  signOutContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  signOutIcon: {
+    fontSize: Typography.sizes.lg,
+  },
+  contactSupportContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  contactSupportIcon: {
+    fontSize: Typography.sizes.lg,
   },
   actionButtons: {
     flexDirection: 'row',
@@ -423,29 +569,25 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
   },
-  signOutButton: {
-    marginHorizontal: 15,
-    paddingVertical: 15,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    marginBottom: 15,
+  modernSignOutButton: {
+    marginHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 0,
+    marginBottom: 16,
   },
-  signOutText: {
-    fontSize: 16,
-    fontWeight: 'bold',
+  modernSignOutText: {
+    letterSpacing: -0.2,
   },
-  contactSupportButton: {
-    marginHorizontal: 15,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 2,
-    alignItems: 'center',
-    marginBottom: 30,
+  modernContactSupportButton: {
+    marginHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 0,
+    marginBottom: 32,
   },
-  contactSupportText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+  modernContactSupportText: {
+    letterSpacing: -0.2,
   },
   footer: {
     alignItems: 'center',

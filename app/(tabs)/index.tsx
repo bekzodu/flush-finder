@@ -3,7 +3,7 @@ import { MapComponent, MarkerComponent } from '@/components/MapComponent';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { db } from '@/config/firebase';
-import { Colors } from '@/constants/Colors';
+import { Colors, Shadows, Typography } from '@/constants/Colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import * as Location from 'expo-location';
@@ -142,7 +142,7 @@ const { width } = Dimensions.get('window');
 export default function FlushFinderHomeScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const { user } = useAuth();
+  const { user, userData, chargeFunds } = useAuth();
 
   // Location and permission states
   const [location, setLocation] = useState<LocationState | null>(null);
@@ -182,8 +182,189 @@ export default function FlushFinderHomeScreen() {
     loadNearbyBathrooms();
   }, [location?.latitude, location?.longitude]);
 
+  const addMockBathroomsIfNeeded = async () => {
+    if (!location || !user) {
+      console.log('🚽 MOCK DEBUG: Missing location or user:', { hasLocation: !!location, hasUser: !!user });
+      return;
+    }
+    
+    try {
+      // Check if we already have bathrooms in this area
+      const existing = await fetchNearbyBathrooms(db, location.latitude, location.longitude, 8);
+      console.log('🚽 MOCK DEBUG: Existing bathrooms found:', existing.length);
+      
+      // Let's always add mock data for now (remove this condition to force-add)
+      // if (existing.length > 0) return; // Already have data, don't add mocks
+      
+      const mockBathrooms = [
+        // FREE BATHROOMS
+        {
+          name: "Central Park Public Restroom",
+          latitude: location.latitude + 0.001,
+          longitude: location.longitude + 0.001,
+          cost: 0,
+          type: 'free',
+          rating: 3,
+          hasToiletPaper: true,
+          address: "Central Park, 5th Ave, New York, NY",
+          additionalNotes: "Clean public restroom, can get busy on weekends",
+          geohash: geofire.geohashForLocation([location.latitude + 0.001, location.longitude + 0.001])
+        },
+        {
+          name: "McDonald's Restroom",
+          latitude: location.latitude - 0.002,
+          longitude: location.longitude + 0.003,
+          cost: 0,
+          type: 'free',
+          rating: 3.5,
+          hasToiletPaper: true,
+          address: "McDonald's, 123 Main St, New York, NY",
+          additionalNotes: "Customer use only, but usually accessible",
+          requirementDetails: "Purchase required (rarely enforced)",
+          geohash: geofire.geohashForLocation([location.latitude - 0.002, location.longitude + 0.003])
+        },
+        {
+          name: "Library Public Facilities",
+          latitude: location.latitude + 0.003,
+          longitude: location.longitude - 0.001,
+          cost: 0,
+          type: 'free',
+          rating: 4,
+          hasToiletPaper: true,
+          address: "New York Public Library, 5th Ave, New York, NY",
+          additionalNotes: "Very clean, quiet, and well-maintained",
+          geohash: geofire.geohashForLocation([location.latitude + 0.003, location.longitude - 0.001])
+        },
+        
+        // LOW-COST BATHROOMS
+        {
+          name: "Starbucks Premium Potty",
+          latitude: location.latitude + 0.002,
+          longitude: location.longitude + 0.002,
+          cost: 0.50,
+          type: 'lowCost',
+          rating: 4.5,
+          hasToiletPaper: true,
+          address: "Starbucks, 456 Coffee Ave, New York, NY",
+          additionalNotes: "Always clean, smells like coffee, free WiFi nearby",
+          requirementDetails: "Small fee for maintenance",
+          geohash: geofire.geohashForLocation([location.latitude + 0.002, location.longitude + 0.002])
+        },
+        {
+          name: "Quick Stop Gas Station",
+          latitude: location.latitude - 0.001,
+          longitude: location.longitude - 0.002,
+          cost: 0.25,
+          type: 'lowCost',
+          rating: 2.5,
+          hasToiletPaper: false,
+          address: "Shell Gas Station, 789 Highway Rd, New York, NY",
+          additionalNotes: "Coin-operated, bring quarters! BYOTP recommended",
+          requirementDetails: "Exact change required",
+          geohash: geofire.geohashForLocation([location.latitude - 0.001, location.longitude - 0.002])
+        },
+        {
+          name: "Mall Food Court Facilities",
+          latitude: location.latitude + 0.004,
+          longitude: location.longitude + 0.004,
+          cost: 0.75,
+          type: 'lowCost',
+          rating: 3.8,
+          hasToiletPaper: true,
+          address: "Shopping Center, 321 Mall Dr, New York, NY",
+          additionalNotes: "Clean mall restrooms, family-friendly",
+          geohash: geofire.geohashForLocation([location.latitude + 0.004, location.longitude + 0.004])
+        },
+
+        // PREMIUM BATHROOMS
+        {
+          name: "The Ritz-Carlton Royal Throne",
+          latitude: location.latitude - 0.003,
+          longitude: location.longitude + 0.005,
+          cost: 2.50,
+          type: 'premium',
+          rating: 5,
+          hasToiletPaper: true,
+          address: "The Ritz-Carlton, 100 Luxury Ave, New York, NY",
+          additionalNotes: "Marble floors, heated seats, complimentary mints! 👑",
+          requirementDetails: "Luxury restroom experience",
+          geohash: geofire.geohashForLocation([location.latitude - 0.003, location.longitude + 0.005])
+        },
+        {
+          name: "Spa Zen Bathroom Oasis",
+          latitude: location.latitude + 0.005,
+          longitude: location.longitude - 0.003,
+          cost: 1.99,
+          type: 'premium',
+          rating: 4.8,
+          hasToiletPaper: true,
+          address: "Zen Day Spa, 555 Relaxation St, New York, NY",
+          additionalNotes: "Aromatherapy, soft music, bidets available 🧘‍♀️",
+          requirementDetails: "Premium spa facilities",
+          geohash: geofire.geohashForLocation([location.latitude + 0.005, location.longitude - 0.003])
+        },
+        {
+          name: "Airport VIP Lounge Lavatory",
+          latitude: location.latitude - 0.004,
+          longitude: location.longitude - 0.004,
+          cost: 3.00,
+          type: 'premium',
+          rating: 4.9,
+          hasToiletPaper: true,
+          address: "JFK Airport, Terminal 4, New York, NY",
+          additionalNotes: "First-class experience, champagne optional 🥂",
+          requirementDetails: "VIP lounge access fee",
+          geohash: geofire.geohashForLocation([location.latitude - 0.004, location.longitude - 0.004])
+        },
+        {
+          name: "Hipster Coffee Co. Artisanal Loo",
+          latitude: location.latitude + 0.0015,
+          longitude: location.longitude - 0.0025,
+          cost: 1.25,
+          type: 'premium',
+          rating: 4.2,
+          hasToiletPaper: true,
+          address: "Brooklyn Brew, 789 Williamsburg Ave, Brooklyn, NY",
+          additionalNotes: "Mason jar soap dispensers, Edison bulb lighting ✨",
+          requirementDetails: "Artisanal bathroom experience",
+          geohash: geofire.geohashForLocation([location.latitude + 0.0015, location.longitude - 0.0025])
+        }
+      ];
+
+      // Add all mock bathrooms to Firestore
+      const bathroomsRef = collection(db, 'bathrooms');
+      console.log('🚽 MOCK DEBUG: Starting to add', mockBathrooms.length, 'bathrooms');
+      
+      for (let i = 0; i < mockBathrooms.length; i++) {
+        const bathroom = mockBathrooms[i];
+        try {
+          const docData = {
+            ...bathroom,
+            ratings: { [user.uid]: bathroom.rating }, // Initialize with creator's rating
+            createdBy: 'mock-data',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          const docRef = await addDoc(bathroomsRef, docData);
+          console.log('🚽 MOCK DEBUG: Added bathroom', i + 1, bathroom.name, 'with ID:', docRef.id);
+        } catch (err) {
+          console.error('🚽 MOCK ERROR: Failed to add bathroom', bathroom.name, err);
+        }
+      }
+      
+      console.log('🚽 MOCK DATA: Finished adding bathrooms');
+    } catch (error) {
+      console.error('🚽 MOCK ERROR: General error adding mock bathrooms:', error);
+    }
+  };
+
   const loadNearbyBathrooms = async () => {
     if (!location) return;
+    
+    console.log('🚽 LOAD DEBUG: Loading bathrooms for location:', location.latitude, location.longitude);
+    
+    // Add mock bathrooms first if this is the first load
+    await addMockBathroomsIfNeeded();
     
     const results = await fetchNearbyBathrooms(
       db,
@@ -191,6 +372,12 @@ export default function FlushFinderHomeScreen() {
       location.longitude,
       8
     );
+    
+    console.log('🚽 LOAD DEBUG: Found', results.length, 'bathrooms after fetch');
+    results.forEach((bathroom, i) => {
+      console.log(`🚽 LOAD DEBUG: Bathroom ${i + 1}:`, bathroom.name, `$${bathroom.price}`, bathroom.type);
+    });
+    
     setBathrooms(results);
 
     // Fit to pins (if any)
@@ -517,7 +704,140 @@ export default function FlushFinderHomeScreen() {
   };
 
   const handleGetDirections = async (bathroom: Bathroom) => {
+    if (!user || !userData) {
+      Alert.alert('Sign in required', 'Please sign in to use directions and bathroom services.');
+      return;
+    }
+
+    const cost = bathroom.price || 0;
+    
+    // Check if user has sufficient funds for paid bathrooms
+    if (cost > 0) {
+      if (userData.balance < cost) {
+        Alert.alert(
+          '💰 Insufficient Funds',
+          `This bathroom costs $${cost.toFixed(2)}, but you only have $${userData.balance.toFixed(2)} in your account. Would you like to add funds?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Add Funds', onPress: () => {
+              Alert.alert('Add Funds', 'Please go to your profile to add funds to your account!');
+            }}
+          ]
+        );
+        return;
+      }
+
+      // Show confirmation for paid toilets
+      Alert.alert(
+        '💳 Confirm Usage',
+        `Using "${bathroom.name}" will cost $${cost.toFixed(2)}. Your balance: $${userData.balance.toFixed(2)}. Continue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Yes, Use Bathroom', onPress: () => proceedWithDirections(bathroom, cost) }
+        ]
+      );
+    } else {
+      // Free bathroom - proceed directly
+      proceedWithDirections(bathroom, cost);
+    }
+  };
+
+  const handleUseBathroom = async (bathroom: Bathroom) => {
+    if (!user || !userData) {
+      Alert.alert('Sign in required', 'Please sign in to use bathroom services.');
+      return;
+    }
+
+    const cost = bathroom.price || 0;
+    
+    // Check if user has sufficient funds
+    if (userData.balance < cost) {
+      Alert.alert(
+        '💰 Insufficient Funds',
+        `This bathroom costs $${cost.toFixed(2)}, but you only have $${userData.balance.toFixed(2)} in your account. Would you like to add funds?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Go to Profile', onPress: () => {
+            setSelectedBathroom(null); // Close current modal
+            // Navigate to profile tab - you might need to adjust this based on your navigation setup
+            Alert.alert('Add Funds', 'Go to your Profile tab to add funds to your account!');
+          }}
+        ]
+      );
+      return;
+    }
+
+    // Show payment confirmation
+    Alert.alert(
+      '💳 Confirm Payment',
+      `You're about to use "${bathroom.name}" for $${cost.toFixed(2)}.\n\nYour current balance: $${userData.balance.toFixed(2)}\nAfter payment: $${(userData.balance - cost).toFixed(2)}\n\nProceed with payment?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Pay & Use Bathroom', 
+          onPress: () => processBathroomPayment(bathroom, cost),
+          style: 'default'
+        }
+      ]
+    );
+  };
+
+  const processBathroomPayment = async (bathroom: Bathroom, cost: number) => {
     try {
+      // Charge the user
+      const charged = await chargeFunds(cost);
+      if (!charged) {
+        Alert.alert('Payment Error', 'Unable to process payment. Please try again.');
+        return;
+      }
+      
+      console.log(`💰 CHARGED: $${cost.toFixed(2)} for ${bathroom.name}`);
+      
+      // Close the bathroom details modal
+      setSelectedBathroom(null);
+      
+      // Show success message with directions option
+      Alert.alert(
+        '🎉 Payment Successful!',
+        `You've successfully paid $${cost.toFixed(2)} for "${bathroom.name}"!\n\nRemaining balance: $${((userData?.balance || 0) - cost).toFixed(2)}\n\nWould you like directions now?`,
+        [
+          { text: 'Not Now', style: 'cancel' },
+          { 
+            text: 'Get Directions', 
+            onPress: () => proceedWithDirections(bathroom, 0) // Cost is 0 since already paid
+          }
+        ]
+      );
+      
+    } catch (error) {
+      console.error('Error processing bathroom payment:', error);
+      Alert.alert(
+        '💸 Payment Error',
+        'Something went wrong while processing your payment. Please try again.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const proceedWithDirections = async (bathroom: Bathroom, cost: number) => {
+    try {
+      // Only charge if cost > 0 (this is for legacy free bathroom usage)
+      if (cost > 0) {
+        const charged = await chargeFunds(cost);
+        if (!charged) {
+          Alert.alert('Payment Error', 'Unable to process payment. Please try again.');
+          return;
+        }
+        
+        console.log(`💰 CHARGED: $${cost.toFixed(2)} for ${bathroom.name}`);
+        Alert.alert(
+          '💸 Payment Successful!',
+          `Charged $${cost.toFixed(2)} for "${bathroom.name}". Remaining balance: $${((userData?.balance || 0) - cost).toFixed(2)}`,
+          [{ text: 'OK' }]
+        );
+      }
+
+      // Open directions
       let url: string;
       
       if (Platform.OS === 'ios') {
@@ -551,7 +871,7 @@ export default function FlushFinderHomeScreen() {
         );
       }
     } catch (error) {
-      console.error('Error opening maps:', error);
+      console.error('Error in proceedWithDirections:', error);
       Alert.alert(
         '🗺️ Navigation Error',
         'Something went wrong while trying to open directions. Please try again.',
@@ -675,21 +995,38 @@ export default function FlushFinderHomeScreen() {
           </MapComponent>
         )}
         
-        {/* Title overlay at top center */}
+        {/* Modern Header Overlay */}
         <View style={styles.titleOverlay}>
-          <ThemedText style={styles.overlayTitle}>
-            🗺️ MISSION: IMPOSSIBLE BOWEL 🗺️
-          </ThemedText>
-          {!locationPermission && (
-            <TouchableOpacity 
-              style={[styles.locationButton, { backgroundColor: colors.warning }]}
-              onPress={requestLocationPermission}
-            >
-              <ThemedText style={styles.locationButtonText} lightColor="#000" darkColor="#000">
-                HELP ME PEE!
+          <View style={[styles.modernHeader, { backgroundColor: colors.cardBackground }, Shadows.medium]}>
+            <View style={styles.headerLeft}>
+              <ThemedText style={[styles.appTitle, { color: colors.text, fontSize: Typography.sizes.xl, fontWeight: Typography.weights.bold }]}>
+                RestStop
               </ThemedText>
-            </TouchableOpacity>
-          )}
+              <ThemedText style={[styles.appSubtitle, { color: colors.textSecondary, fontSize: Typography.sizes.sm }]}>
+                Find your perfect pit stop
+              </ThemedText>
+            </View>
+            <View style={styles.headerRight}>
+              {/* Balance Display */}
+              {userData && (
+                <View style={[styles.modernBalanceDisplay, { backgroundColor: colors.primary }, Shadows.small]}>
+                  <ThemedText style={[styles.balanceAmount, { color: '#fff', fontSize: Typography.sizes.lg, fontWeight: Typography.weights.bold }]}>
+                    ${userData.balance.toFixed(2)}
+                  </ThemedText>
+                </View>
+              )}
+              {!locationPermission && (
+                <TouchableOpacity 
+                  style={[styles.modernLocationButton, { backgroundColor: colors.warning }, Shadows.small]}
+                  onPress={requestLocationPermission}
+                >
+                  <ThemedText style={[styles.locationButtonText, { color: colors.text, fontSize: Typography.sizes.xs, fontWeight: Typography.weights.semibold }]}>
+                    Enable Location
+                  </ThemedText>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
         </View>
         
         {/* Legend overlay at bottom of map */}
@@ -757,33 +1094,49 @@ export default function FlushFinderHomeScreen() {
         }
       >
 
-        {/* Main Action Buttons */}
-        <View style={styles.mainActionsGrid}>
+        {/* Modern Action Buttons */}
+        <View style={styles.modernActionsGrid}>
           <TouchableOpacity 
-            style={[styles.mainActionButton, { backgroundColor: colors.warning }]}
+            style={[styles.modernActionButton, { backgroundColor: colors.secondary }, Shadows.medium]}
             onPress={handleAddBathroom}
+            activeOpacity={0.9}
           >
-            <ThemedText style={styles.mainActionIcon}>🚽➕</ThemedText>
-            <ThemedText style={styles.mainActionText} lightColor="#000" darkColor="#000">
-              ADD BATHROOM
-            </ThemedText>
+            <View style={styles.actionButtonContent}>
+              <View style={[styles.actionIcon, { backgroundColor: colors.background }]}>
+                <ThemedText style={[styles.actionEmoji, { fontSize: Typography.sizes['2xl'] }]}>🚽</ThemedText>
+              </View>
+              <ThemedText style={[styles.modernActionText, { color: colors.background, fontSize: Typography.sizes.base, fontWeight: Typography.weights.semibold }]}>
+                Add Bathroom
+              </ThemedText>
+            </View>
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={[styles.mainActionButton, { backgroundColor: colors.accent }]}
+            style={[styles.modernActionButton, { backgroundColor: colors.accent }, Shadows.medium]}
             onPress={handleRateLastVisit}
+            activeOpacity={0.9}
           >
-            <ThemedText style={styles.mainActionIcon} lightColor="#fff" darkColor="#fff">⭐💩</ThemedText>
-            <ThemedText style={styles.mainActionText} lightColor="#fff" darkColor="#fff">
-              RATE MY BATHROOM ADVENTURE
-            </ThemedText>
+            <View style={styles.actionButtonContent}>
+              <View style={[styles.actionIcon, { backgroundColor: colors.background }]}>
+                <ThemedText style={[styles.actionEmoji, { fontSize: Typography.sizes['2xl'] }]}>⭐</ThemedText>
+              </View>
+              <ThemedText style={[styles.modernActionText, { color: colors.background, fontSize: Typography.sizes.base, fontWeight: Typography.weights.semibold }]}>
+                Rate Experience
+              </ThemedText>
+            </View>
           </TouchableOpacity>
         </View>
 
-
         {/* Nearby Bathrooms */}
         <View style={styles.bathroomsSection}>
-          <ThemedText style={styles.sectionTitle}>🎯 RELIEF HEADQUARTERS 🎯</ThemedText>
+          <View style={styles.sectionHeader}>
+            <ThemedText style={[styles.modernSectionTitle, { color: colors.text, fontSize: Typography.sizes['2xl'], fontWeight: Typography.weights.bold }]}>
+              Nearby Bathrooms
+            </ThemedText>
+            <ThemedText style={[styles.sectionSubtitle, { color: colors.textSecondary, fontSize: Typography.sizes.sm }]}>
+              {bathrooms.length} locations found
+            </ThemedText>
+          </View>
           {bathrooms.length === 0 ? (
             <View style={[styles.noBathroomsCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderColor }]}>
               <ThemedText style={styles.noBathroomsText}>
@@ -797,40 +1150,84 @@ export default function FlushFinderHomeScreen() {
             bathrooms.map((bathroom) => (
               <TouchableOpacity 
                 key={bathroom.id}
-                style={[styles.bathroomCard, { backgroundColor: colors.cardBackground, borderColor: colors.borderColor }]}
+                style={[
+                  styles.bathroomCard, 
+                  { backgroundColor: colors.cardBackground },
+                  Shadows.medium
+                ]}
                 onPress={() => setSelectedBathroom(bathroom)}
-                activeOpacity={0.7}
+                activeOpacity={0.95}
               >
-                <View style={styles.bathroomCardHeader}>
+                {/* Header with gradient background for premium toilets */}
+                <View style={[
+                  styles.bathroomCardHeader,
+                  (bathroom.price ?? 0) >= 1 && { 
+                    backgroundColor: colors.premiumLight,
+                    marginBottom: 12 
+                  }
+                ]}>
                   <View style={styles.bathroomMainInfo}>
-                    <ThemedText style={styles.bathroomName}>{bathroom.name}</ThemedText>
-                    <View style={styles.bathroomSubInfo}>
-                      <ThemedText style={styles.bathroomDistance}>📍 {bathroom.distance} away</ThemedText>
-                      <ThemedText style={styles.bathroomRating}>⭐ {(bathroom.rating ?? 0).toFixed(1)}</ThemedText>
+                    <View style={styles.bathroomTitleRow}>
+                      <ThemedText style={[styles.bathroomName, { fontSize: Typography.sizes.lg, fontWeight: Typography.weights.semibold }]}>
+                        {bathroom.name}
+                      </ThemedText>
+                      <View style={[
+                        styles.bathroomPrice, 
+                        { 
+                          backgroundColor: getBathroomTypeColor(bathroom.price ?? 0),
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 20,
+                        },
+                        Shadows.small
+                      ]}>
+                        <ThemedText style={[styles.bathroomPriceText, { fontSize: Typography.sizes.sm, fontWeight: Typography.weights.bold }]} lightColor="#fff" darkColor="#fff">
+                          {(bathroom.price ?? 0) === 0 ? 'FREE' : `$${(bathroom.price ?? 0).toFixed(2)}`}
+                        </ThemedText>
+                      </View>
                     </View>
-                  </View>
-                  <View style={[styles.bathroomPrice, { backgroundColor: getBathroomTypeColor(bathroom.price ?? 0) }]}>
-                    <ThemedText style={styles.bathroomPriceText} lightColor="#fff" darkColor="#fff">
-                      ${(bathroom.price ?? 0).toFixed(2)}
-                    </ThemedText>
+                    
+                    <View style={styles.bathroomMetrics}>
+                      <View style={styles.metricItem}>
+                        <ThemedText style={[styles.metricIcon, { color: colors.textMuted }]}>📍</ThemedText>
+                        <ThemedText style={[styles.bathroomDistance, { color: colors.textSecondary, fontSize: Typography.sizes.sm }]}>
+                          {bathroom.distance} away
+                        </ThemedText>
+                      </View>
+                      <View style={styles.metricItem}>
+                        <ThemedText style={[styles.metricIcon, { color: colors.warning }]}>⭐</ThemedText>
+                        <ThemedText style={[styles.bathroomRating, { color: colors.textSecondary, fontSize: Typography.sizes.sm, fontWeight: Typography.weights.medium }]}>
+                          {(bathroom.rating ?? 0).toFixed(1)}
+                        </ThemedText>
+                      </View>
+                    </View>
                   </View>
                 </View>
                 
-                {/* Additional info row */}
+                {/* Amenities and Action */}
                 <View style={styles.bathroomFooter}>
                   <View style={styles.bathroomAmenities}>
                     {bathroom.hasToiletPaper && (
-                      <View style={styles.amenityTag}>
-                        <ThemedText style={styles.amenityText}>🧻 TP</ThemedText>
+                      <View style={[styles.amenityTag, { backgroundColor: colors.backgroundTertiary, borderRadius: 12 }]}>
+                        <ThemedText style={[styles.amenityText, { fontSize: Typography.sizes.xs, color: colors.textSecondary }]}>
+                          🧻 TP Available
+                        </ThemedText>
                       </View>
                     )}
                     {bathroom.requirementDetails && (
-                      <View style={styles.amenityTag}>
-                        <ThemedText style={styles.amenityText}>⚠️ Req</ThemedText>
+                      <View style={[styles.amenityTag, { backgroundColor: colors.lowCostLight, borderRadius: 12 }]}>
+                        <ThemedText style={[styles.amenityText, { fontSize: Typography.sizes.xs, color: colors.warning }]}>
+                          ⚠️ Requirements
+                        </ThemedText>
                       </View>
                     )}
                   </View>
-                  <ThemedText style={styles.tapHint}>Tap for details →</ThemedText>
+                  <View style={styles.actionHint}>
+                    <ThemedText style={[styles.tapHint, { color: colors.primary, fontSize: Typography.sizes.sm, fontWeight: Typography.weights.medium }]}>
+                      View Details
+                    </ThemedText>
+                    <ThemedText style={[styles.arrow, { color: colors.primary }]}>→</ThemedText>
+                  </View>
                 </View>
               </TouchableOpacity>
             ))
@@ -911,14 +1308,26 @@ export default function FlushFinderHomeScreen() {
                 </ScrollView>
 
                 <View style={styles.modalActions}>
-                  <TouchableOpacity 
-                    style={[styles.actionButton, { backgroundColor: colors.primary }]}
-                    onPress={() => handleGetDirections(selectedBathroom)}
-                  >
-                    <ThemedText style={styles.actionButtonText} lightColor="#fff" darkColor="#fff">
-                      🧭 Get Directions
-                    </ThemedText>
-                  </TouchableOpacity>
+                  {/* Show "Use Bathroom" button for paid toilets, "Get Directions" for free ones */}
+                  {(selectedBathroom.price ?? 0) > 0 ? (
+                    <TouchableOpacity 
+                      style={[styles.actionButton, { backgroundColor: colors.primary }]}
+                      onPress={() => handleUseBathroom(selectedBathroom)}
+                    >
+                      <ThemedText style={styles.actionButtonText} lightColor="#fff" darkColor="#fff">
+                        💳 Use Bathroom (${(selectedBathroom.price ?? 0).toFixed(2)})
+                      </ThemedText>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity 
+                      style={[styles.actionButton, { backgroundColor: colors.free }]}
+                      onPress={() => handleGetDirections(selectedBathroom)}
+                    >
+                      <ThemedText style={styles.actionButtonText} lightColor="#000" darkColor="#000">
+                        🧭 Get Directions (FREE)
+                      </ThemedText>
+                    </TouchableOpacity>
+                  )}
                   
                   <TouchableOpacity 
                     style={[styles.actionButton, { backgroundColor: colors.warning }]}
@@ -1102,39 +1511,67 @@ const styles = StyleSheet.create({
   },
   titleOverlay: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 64 : 44, // Account for status bar + extra space
-    left: 0,
-    right: 0,
+    top: Platform.OS === 'ios' ? 60 : 40,
+    left: 16,
+    right: 16,
+    zIndex: 1,
+  },
+  modernHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    zIndex: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 16,
   },
-  overlayTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#000',
-    textAlign: 'center',
+  headerLeft: {
     flex: 1,
-    marginRight: 10,
   },
-  locationButton: {
+  appTitle: {
+    letterSpacing: -0.5,
+  },
+  appSubtitle: {
+    marginTop: 2,
+    opacity: 0.8,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  modernBalanceDisplay: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    minWidth: 80,
+    alignItems: 'center',
+  },
+  balanceAmount: {
+    letterSpacing: -0.5,
+  },
+  modernLocationButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#000',
+    borderRadius: 8,
   },
   locationButtonText: {
-    fontSize: 10,
-    fontWeight: 'bold',
+    letterSpacing: 0.2,
+  },
+  // Legacy styles for compatibility
+  overlayTitle: {
+    display: 'none',
+  },
+  headerButtons: {
+    display: 'none',
+  },
+  balanceDisplay: {
+    display: 'none',
+  },
+  balanceText: {
+    display: 'none',
+  },
+  locationButton: {
+    display: 'none',
   },
   legendOverlay: {
     position: 'absolute',
@@ -1167,75 +1604,104 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: 'bold',
   },
-  mainActionsGrid: {
+  modernActionsGrid: {
     flexDirection: 'row',
-    paddingHorizontal: 15,
-    marginTop: 20,
-    marginBottom: 20,
-    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginTop: 24,
+    marginBottom: 32,
+    gap: 16,
   },
-  mainActionButton: {
-    width: '48%',
-    aspectRatio: 1.5,
+  modernActionButton: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  actionButtonContent: {
     padding: 20,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#000',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 120,
+  },
+  actionIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  actionEmoji: {
+    lineHeight: Typography.sizes['3xl'],
+  },
+  modernActionText: {
+    textAlign: 'center',
+    letterSpacing: -0.2,
+  },
+  sectionHeader: {
+    marginBottom: 20,
+  },
+  modernSectionTitle: {
+    letterSpacing: -0.5,
+    marginBottom: 4,
+  },
+  sectionSubtitle: {
+    opacity: 0.8,
+  },
+  // Legacy styles (hidden)
+  mainActionsGrid: {
+    display: 'none',
+  },
+  mainActionButton: {
+    display: 'none',
   },
   mainActionIcon: {
-    fontSize: 28,
-    marginBottom: 12,
-    textAlign: 'center',
-    lineHeight: 32,
+    display: 'none',
   },
   mainActionText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    letterSpacing: 0.5,
-    lineHeight: 14,
+    display: 'none',
   },
   bathroomsSection: {
-    paddingHorizontal: 15,
+    paddingHorizontal: 20,
     marginBottom: 30,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    letterSpacing: 1,
+    display: 'none', // Using modernSectionTitle instead
   },
   bathroomCard: {
-    padding: 18,
-    borderRadius: 16,
-    borderWidth: 2,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    padding: 20,
+    borderRadius: 20,
+    marginBottom: 16,
+    borderWidth: 0, // Remove border for cleaner look
   },
   bathroomCardHeader: {
+    marginBottom: 8,
+  },
+  bathroomMainInfo: {
+    flex: 1,
+  },
+  bathroomTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 12,
   },
-  bathroomMainInfo: {
+  bathroomName: {
     flex: 1,
     marginRight: 12,
+    lineHeight: 24,
   },
-  bathroomName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 6,
-    lineHeight: 20,
+  bathroomMetrics: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  metricItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metricIcon: {
+    fontSize: 14,
   },
   bathroomSubInfo: {
     flexDirection: 'row',
@@ -1252,45 +1718,44 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   bathroomPrice: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#000',
-    minWidth: 60,
     alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 70,
   },
   bathroomPriceText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    // Styles applied inline
   },
   bathroomFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 8,
+    paddingTop: 16,
+    marginTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0, 0, 0, 0.1)',
+    borderTopColor: 'rgba(0, 0, 0, 0.06)',
   },
   bathroomAmenities: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   amenityTag: {
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 0,
   },
   amenityText: {
-    fontSize: 10,
-    fontWeight: '600',
-    opacity: 0.8,
+    fontWeight: '500',
+  },
+  actionHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   tapHint: {
-    fontSize: 11,
+    // Styles applied inline
+  },
+  arrow: {
+    fontSize: Typography.sizes.sm,
     opacity: 0.6,
     fontStyle: 'italic',
     fontWeight: '500',
@@ -1353,64 +1818,75 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '80%',
-    borderWidth: 2,
-    borderColor: '#000',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    maxHeight: '85%',
+    borderWidth: 0, // Remove harsh borders
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 32,
+    elevation: 16,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 2,
-    borderBottomColor: '#000',
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 0, // Remove border
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes['2xl'],
+    fontWeight: Typography.weights.bold,
     flex: 1,
-    marginRight: 10,
+    marginRight: 12,
+    letterSpacing: -0.5,
   },
   closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#000',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 0, // Remove border for cleaner look
     alignItems: 'center',
     justifyContent: 'center',
+    opacity: 0.8,
   },
   closeButtonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.lg,
+    fontWeight: Typography.weights.medium,
   },
   modalBody: {
-    maxHeight: 400,
+    maxHeight: 450,
+    paddingBottom: 8,
   },
   modalSection: {
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderBottomWidth: 0, // Remove all borders for cleaner look
+    marginBottom: 4,
   },
   modalSectionTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.base,
+    fontWeight: Typography.weights.semibold,
     marginBottom: 8,
+    letterSpacing: -0.2,
   },
   modalText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: Typography.sizes.base,
+    lineHeight: 22,
+    opacity: 0.8,
   },
   modalSubtext: {
-    fontSize: 12,
-    opacity: 0.7,
+    fontSize: Typography.sizes.sm,
+    opacity: 0.6,
     marginTop: 4,
+    fontWeight: Typography.weights.medium,
   },
   modalRow: {
     flexDirection: 'row',
@@ -1418,120 +1894,151 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   priceTag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#000',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 0,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   priceTagText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.base,
+    fontWeight: Typography.weights.semibold,
   },
   ratingText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.lg,
+    fontWeight: Typography.weights.medium,
+    opacity: 0.8,
   },
   modalActions: {
-    flexDirection: 'row',
-    padding: 20,
-    gap: 10,
+    flexDirection: 'column',
+    padding: 24,
+    gap: 12,
+    paddingTop: 16,
   },
   actionButton: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#000',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 16,
+    borderWidth: 0,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
   actionButtonText: {
-    fontSize: 12,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.base,
+    fontWeight: Typography.weights.semibold,
+    letterSpacing: -0.2,
   },
   ratingModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 24,
     zIndex: 9999,
   },
   ratingModalContent: {
     width: '100%',
-    maxWidth: 400,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#000',
+    maxWidth: 420,
+    borderRadius: 24,
+    borderWidth: 0,
     zIndex: 10000,
-    elevation: 10,
+    elevation: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 24,
   },
   ratingModalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 2,
-    borderBottomColor: '#000',
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 16,
+    borderBottomWidth: 0,
   },
   ratingModalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes['2xl'],
+    fontWeight: Typography.weights.bold,
     flex: 1,
     textAlign: 'center',
-    marginRight: 10,
+    marginRight: 12,
+    letterSpacing: -0.5,
   },
   ratingModalBody: {
-    padding: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 20,
     alignItems: 'center',
   },
   ratingQuestion: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.lg,
+    fontWeight: Typography.weights.medium,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
+    lineHeight: 24,
+    opacity: 0.9,
   },
   previousRatingText: {
-    fontSize: 14,
+    fontSize: Typography.sizes.sm,
     textAlign: 'center',
-    marginBottom: 15,
+    marginBottom: 20,
     fontStyle: 'italic',
-    opacity: 0.8,
+    opacity: 0.6,
+    fontWeight: Typography.weights.medium,
   },
   starsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginBottom: 20,
-    gap: 10,
+    marginBottom: 24,
+    gap: 8,
+    paddingVertical: 8,
   },
   starButton: {
-    padding: 5,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: 'transparent',
+    transition: 'all 0.2s ease',
   },
   starText: {
-    fontSize: 32,
+    fontSize: 36,
+    textShadow: '0 2px 4px rgba(0,0,0,0.1)',
   },
   ratingDescription: {
-    fontSize: 14,
+    fontSize: Typography.sizes.base,
     textAlign: 'center',
     fontStyle: 'italic',
-    minHeight: 40,
+    minHeight: 48,
+    lineHeight: 22,
+    opacity: 0.8,
+    marginBottom: 8,
   },
   ratingModalActions: {
     flexDirection: 'row',
-    padding: 20,
-    gap: 10,
-    borderTopWidth: 2,
-    borderTopColor: '#000',
+    padding: 24,
+    gap: 12,
+    borderTopWidth: 0,
+    paddingTop: 16,
   },
   ratingActionButton: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#000',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    borderWidth: 0,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
   cancelButton: {
     // backgroundColor set dynamically
@@ -1540,11 +2047,13 @@ const styles = StyleSheet.create({
     // backgroundColor set dynamically
   },
   cancelButtonText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.base,
+    fontWeight: Typography.weights.medium,
+    opacity: 0.8,
   },
   submitButtonText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: Typography.sizes.base,
+    fontWeight: Typography.weights.semibold,
+    letterSpacing: -0.2,
   },
 });

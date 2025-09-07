@@ -19,13 +19,14 @@ import {
 export default function EditProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const { user, userData, updateUserData } = useAuth();
+  const { user, userData, updateUserData, addFunds } = useAuth();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
   const [bestBathroomTime, setBestBathroomTime] = useState('');
   const [saving, setSaving] = useState(false);
+  const [addingFunds, setAddingFunds] = useState(false);
 
   useEffect(() => {
     if (userData) {
@@ -74,11 +75,66 @@ export default function EditProfileScreen() {
     router.back();
   };
 
+  const handleAddFunds = () => {
+    Alert.alert(
+      '💰 Add Funds',
+      'Choose an amount to add to your RestStop balance:',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: '$5.00', onPress: () => addFundsAmount(5.00) },
+        { text: '$10.00', onPress: () => addFundsAmount(10.00) },
+        { text: '$25.00', onPress: () => addFundsAmount(25.00) },
+      ]
+    );
+  };
+
+  const addFundsAmount = async (amount: number) => {
+    if (!user) {
+      Alert.alert('Not signed in', 'Please sign in again.');
+      return;
+    }
+
+    try {
+      setAddingFunds(true);
+      await addFunds(amount);
+      Alert.alert(
+        '🎉 Funds Added!',
+        `$${amount.toFixed(2)} has been added to your account! New balance: $${((userData?.balance || 0) + amount).toFixed(2)}`,
+        [{ text: 'Awesome!' }]
+      );
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add funds. Please try again.');
+    } finally {
+      setAddingFunds(false);
+    }
+  };
+
   return (
     <ThemedView style={styles.container}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <ThemedText style={styles.title}>Edit Profile</ThemedText>
+
+          {/* Balance Section */}
+          <View style={[styles.balanceCard, { backgroundColor: colors.primary, borderColor: colors.borderColor }]}>
+            <View style={styles.balanceHeader}>
+              <ThemedText style={styles.balanceTitle} lightColor="#fff" darkColor="#fff">
+                💰 Account Balance
+              </ThemedText>
+              <ThemedText style={styles.balanceAmount} lightColor="#fff" darkColor="#fff">
+                ${(userData?.balance || 0).toFixed(2)}
+              </ThemedText>
+            </View>
+            <TouchableOpacity
+              onPress={handleAddFunds}
+              style={[styles.addFundsButton, { backgroundColor: colors.warning }]}
+              disabled={addingFunds}
+            >
+              <ThemedText style={styles.addFundsButtonText} lightColor="#000" darkColor="#000">
+                {addingFunds ? '💳 Adding...' : '💳 Add Funds'}
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
 
           <View style={[styles.card, { backgroundColor: colors.cardBackground, borderColor: colors.borderColor }]}> 
             <View style={styles.fieldRow}>
@@ -161,6 +217,39 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginVertical: 12,
+  },
+  balanceCard: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    marginBottom: 20,
+  },
+  balanceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  balanceTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  balanceAmount: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+  addFundsButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+  },
+  addFundsButtonText: {
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   card: {
     padding: 16,

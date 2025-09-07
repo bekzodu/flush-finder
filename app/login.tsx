@@ -24,7 +24,7 @@ const { width } = Dimensions.get('window');
 export default function LoginScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const { signIn } = useAuth();
+  const { signIn, user } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,6 +50,17 @@ export default function LoginScreen() {
     ]).start();
   }, []);
 
+  // Navigate when user becomes authenticated
+  useEffect(() => {
+    console.log('🔐 LOGIN DEBUG: User state changed:', user?.uid || 'null');
+    if (user) {
+      console.log('🔐 LOGIN DEBUG: User authenticated, navigating to tabs');
+      setLoading(false);
+      // Navigate directly to tabs when user is authenticated
+      router.replace('/(tabs)');
+    }
+  }, [user]);
+
   const handleEmailContinue = () => {
     if (!email.trim()) {
       Alert.alert('Email Required', 'Please enter your email address to continue.');
@@ -74,11 +85,11 @@ export default function LoginScreen() {
     
     try {
       await signIn(email, password);
-      router.replace('/(tabs)');
+      // Navigation will be handled automatically by the auth state change in index.tsx
+      // Don't set loading to false here - let the useEffect handle it when user state changes
     } catch (error) {
       Alert.alert('Login Failed', error instanceof Error ? error.message : 'Something went wrong. Please try again!');
-    } finally {
-      setLoading(false);
+      setLoading(false); // Only reset loading on error
     }
   };
 

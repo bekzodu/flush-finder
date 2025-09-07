@@ -20,6 +20,7 @@ export type UserData = {
   dailyVisits: string;
   age: string;
   email: string;
+  balance: number;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -29,10 +30,12 @@ type AuthContextType = {
   userData: UserData | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, userData: Omit<UserData, 'email' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  signUp: (email: string, password: string, userData: Omit<UserData, 'email' | 'createdAt' | 'updatedAt' | 'balance'>) => Promise<void>;
   signOutUser: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   updateUserData: (data: Partial<UserData>) => Promise<void>;
+  addFunds: (amount: number) => Promise<void>;
+  chargeFunds: (amount: number) => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -106,10 +109,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               data.updatedAt = new Date(data.updatedAt);
             }
             
+            // Initialize balance for existing users who don't have one
+            if (typeof data.balance !== 'number') {
+              data.balance = 10.00; // Give existing users $10 starting balance
+              // Update Firestore with the new balance
+              await setDoc(doc(db, 'users', firebaseUser.uid), { balance: data.balance }, { merge: true });
+              console.log('💰 BALANCE DEBUG: Initialized balance for existing user');
+            }
+            
             console.log('🔐 AUTH DEBUG: User data fetched:', { 
               firstName: data.firstName, 
               lastName: data.lastName,
-              email: data.email 
+              email: data.email,
+              balance: data.balance 
             });
             
             setUserData(data);
@@ -175,11 +187,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     console.log('🔐 AUTH DEBUG: signIn called with email:', email);
     
     try {
-      setLoading(true);
       console.log('🔐 AUTH DEBUG: Attempting Firebase signInWithEmailAndPassword');
       const result = await signInWithEmailAndPassword(auth, email, password);
       console.log('🔐 AUTH DEBUG: Firebase signIn successful, user:', result.user?.uid);
       
+      // Don't set loading here - let onAuthStateChanged handle it
       // The onAuthStateChanged listener will handle the rest
     } catch (error) {
       console.error('🔐 AUTH DEBUG: Firebase signIn error:', error);
@@ -192,7 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (
     email: string, 
     password: string, 
-    userData: Omit<UserData, 'email' | 'createdAt' | 'updatedAt'>
+    userData: Omit<UserData, 'email' | 'createdAt' | 'updatedAt' | 'balance'>
   ) => {
     try {
       setLoading(true);
@@ -209,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...userData,
         username: (userData as any).username || defaultUsername,
         email,
+        balance: 10.00, // Start with $10 free credit
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -286,6 +299,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     throw new Error('Google Sign-In not implemented yet. Please use email/password authentication.');
   };
 
+  const addFunds = async (amount: number) => {
+    if (!user) throw new Error('No user logged in');
+    
+    try {
+      const newBalance = (userData?.balance || 0) + amount;
+      const updatedData = {
+        balance: newBalance,
+        updatedAt: new Date(),
+      };
+      
+      await setDoc(doc(db, 'users', user.uid), updatedData, { merge: true });
+      
+      // Update local state
+      if (userData) {
+        const newUserData = { ...userData, ...updatedData };
+        setUserData(newUserData);
+        
+        // Update cached data
+        try {
+          await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(newUserData));
+          console.log('💰 BALANCE DEBUG: Added funds and updated cache');
+        } catch (cacheError) {
+          console.error('💰 BALANCE DEBUG: Error caching balance update:', cacheError);
+        }
+      }
+    } catch (error) {
+      console.error('Error adding funds:', error);
+      throw new Error('Failed to add funds');
+    }
+  };
+
+  const chargeFunds = async (amount: number): Promise<boolean> => {
+    if (!user) throw new Error('No user logged in');
+    
+    const currentBalance = userData?.balance || 0;
+    if (currentBalance < amount) {
+      return false; // Insufficient funds
+    }
+    
+    try {
+      const newBalance = currentBalance - amount;
+      const updatedData = {
+        balance: newBalance,
+        updatedAt: new Date(),
+      };
+      
+      await setDoc(doc(db, 'users', user.uid), updatedData, { merge: true });
+      
+      // Update local state
+      if (userData) {
+        const newUserData = { ...userData, ...updatedData };
+        setUserData(newUserData);
+        
+        // Update cached data
+        try {
+          await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(newUserData));
+          console.log('💰 BALANCE DEBUG: Charged funds and updated cache');
+        } catch (cacheError) {
+          console.error('💰 BALANCE DEBUG: Error caching balance update:', cacheError);
+        }
+      }
+      
+      return true; // Successfully charged
+    } catch (error) {
+      console.error('Error charging funds:', error);
+      throw new Error('Failed to charge funds');
+    }
+  };
+
   const value = {
     user,
     userData,
@@ -295,6 +377,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signOutUser,
     signInWithGoogle,
     updateUserData,
+    addFunds,
+    chargeFunds,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
