@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View, type ViewProps } from 'react-native';
 
 import { useThemeColor } from '@/hooks/useThemeColor';
@@ -8,7 +9,8 @@ export type ThemedViewProps = ViewProps & {
 };
 
 export function ThemedView({ style, lightColor, darkColor, ...otherProps }: ThemedViewProps) {
-  const backgroundColor = useThemeColor({ light: lightColor, dark: darkColor }, 'background');
+  const themeProps = useMemo(() => ({ light: lightColor, dark: darkColor }), [lightColor, darkColor]);
+  const backgroundColor = useThemeColor(themeProps, 'background');
 
   return <View style={[{ backgroundColor }, style]} {...otherProps} />;
 }

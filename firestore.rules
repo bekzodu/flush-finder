@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // Users own their own user doc
+    match /users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+
+      match /posts/{postId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == userId;
+
+        match /comments/{commentId} {
+          allow read: if signedIn();
+          allow create: if signedIn() && request.auth.uid == request.resource.data.userId;
+          allow update, delete: if signedIn() && request.auth.uid == resource.data.userId;
+        }
+      }
+    }
+
+    // Global posts
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == request.resource.data.userId;
+    }
+
+    // Bathrooms: anyone signed-in can read; only creator can write/update/delete
+    // Special case: allow any signed-in user to update ratings
+    match /bathrooms/{bathroomId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == request.resource.data.createdBy;
+      allow delete: if signedIn() && request.auth.uid == resource.data.createdBy;
+      // Allow creator to update all fields
+      allow update: if signedIn() && request.auth.uid == resource.data.createdBy;
+      
+      // Allow any signed-in user to update only ratings and updatedAt fields
+      allow update: if signedIn() && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratings', 'updatedAt']) &&
+        request.resource.data.ratings is map &&
+        request.resource.data.ratings.size() <= 1000; // Prevent abuse with too many ratings
+    }
+  }
+}
